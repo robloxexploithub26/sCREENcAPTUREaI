@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini Screen Answer</title>
+<meta name="description" content="A Chrome panel that reads the page you are looking at and shows Gemini's answer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root { --bg:#0b1024; --panel:#141b3a; --line:#ffffff1f; --text:#e9ecf8; --muted:#9aa3c7; --blue:#6d8dff; --teal:#5eead4; --violet:#a78bfa; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.55 "Bricolage Grotesque", system-ui, sans-serif; }
+main { max-width:1040px; margin:0 auto; padding:56px 24px 80px; }
+h1 { font-size:clamp(40px,7vw,76px); line-height:1; font-weight:800; letter-spacing:-.03em; margin:0 0 18px; max-width:12ch; }
+.lede { color:var(--muted); max-width:46ch; margin:0 0 28px; }
+.cta { display:inline-block; padding:14px 26px; border-radius:999px; color:#fff; font-weight:600; text-decoration:none; background:linear-gradient(120deg,#3b82f6,#7c5ce0); transition:transform .15s, box-shadow .25s; }
+.cta:hover { transform:translateY(-2px); box-shadow:0 8px 28px #6d6ff077; }
+a:focus-visible, button:focus-visible { outline:2px solid var(--teal); outline-offset:3px; }
+.small { color:var(--muted); font-size:14px; margin-left:14px; }
+h2 { font-size:30px; letter-spacing:-.02em; margin:72px 0 6px; }
+.sub { color:var(--muted); margin:0 0 28px; }
+
+.tutorial { display:grid; grid-template-columns:auto 1fr; gap:36px; align-items:start; }
+@media (max-width:1000px) { .tutorial { grid-template-columns:1fr; } .stage { overflow-x:auto; } }
+
+/* Fixed-size mock of chrome://extensions so the cursor path always lands. 15s loop. */
+.win { position:relative; width:560px; height:330px; border:1px solid var(--line); border-radius:14px; background:#1a1f33; overflow:hidden; font:14px system-ui,sans-serif; }
+.urlbar { display:flex; align-items:center; gap:8px; height:44px; padding:0 12px; background:#10142a; border-bottom:1px solid var(--line); }
+.urlbar span { flex:1; padding:5px 12px; border-radius:999px; background:#232944; color:#c4c9e4; }
+.head { display:flex; justify-content:space-between; align-items:center; height:56px; padding:0 18px; }
+.head b { font-size:18px; }
+.dev { display:flex; align-items:center; gap:10px; color:#c4c9e4; }
+.tog { width:38px; height:22px; border-radius:12px; background:#4a506e; position:relative; animation:tog 15s infinite; }
+.tog::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; animation:knob 15s infinite; }
+.btns { display:flex; gap:10px; padding:0 18px; height:34px; animation:btns 15s infinite; }
+.btns span { padding:6px 14px; border-radius:999px; border:1px solid #6d8dff88; color:#aab9ff; }
+.btns .load { animation:glow 15s infinite; }
+.dialog { position:absolute; left:140px; top:120px; width:280px; padding:14px; border-radius:12px; background:#2a3050; box-shadow:0 12px 40px #0009; animation:dlg 15s infinite; }
+.dialog i { display:block; padding:6px 10px; margin-top:8px; border-radius:8px; background:#363d63; font-style:normal; animation:pick 15s infinite; }
+.card { position:absolute; left:18px; right:18px; top:170px; padding:14px; border:1px solid var(--line); border-radius:12px; background:#202643; animation:card 15s infinite; }
+.card em { color:var(--teal); font-style:normal; }
+.pin { position:absolute; right:14px; top:7px; width:30px; height:30px; border-radius:50%; background:linear-gradient(120deg,#5eead4,#a78bfa); display:grid; place-items:center; color:#0b1024; font-weight:700; animation:pin 15s infinite; }
+.cursor { position:absolute; left:0; top:0; width:18px; height:18px; background:#fff; clip-path:polygon(0 0,0 100%,30% 75%,50% 100%,65% 92%,45% 68%,80% 68%); filter:drop-shadow(0 1px 2px #000); z-index:5; animation:move 15s infinite; }
+@keyframes move {
+  0%,14%{translate:40px 290px} 22%,28%{translate:512px 66px} 30%{translate:512px 66px;scale:.8} 32%{scale:1}
+  42%,48%{translate:50px 112px} 50%{scale:.8} 52%{scale:1}
+  60%,66%{translate:230px 160px} 68%{scale:.8} 70%{scale:1}
+  86%,94%{translate:520px 12px} 96%{scale:.8} 98%,100%{translate:520px 12px;scale:1} }
+@keyframes tog { 0%,29%{background:#4a506e} 31%,100%{background:#6d8dff} }
+@keyframes knob { 0%,29%{translate:0} 31%,100%{translate:16px} }
+@keyframes btns { 0%,31%{opacity:0;translate:0 -6px} 37%,100%{opacity:1;translate:0} }
+@keyframes glow { 0%,48%{background:none} 52%,58%{background:#6d8dff44} 62%,100%{background:none} }
+@keyframes dlg { 0%,50%{opacity:0;scale:.95} 54%,72%{opacity:1;scale:1} 76%,100%{opacity:0;scale:.95} }
+@keyframes pick { 0%,64%{background:#363d63} 68%,100%{background:#4b62c4} }
+@keyframes card { 0%,74%{opacity:0;translate:0 10px} 80%,98%{opacity:1;translate:0} 100%{opacity:0} }
+@keyframes pin { 0%,88%{opacity:0;scale:.5} 92%,100%{opacity:1;scale:1} }
+
+.steps { list-style:none; margin:0; padding:0; counter-reset:s; }
+.steps li { counter-increment:s; position:relative; padding:12px 14px 12px 54px; border-radius:12px; opacity:.55; animation:hl 15s infinite; }
+.steps li::before { content:counter(s); position:absolute; left:14px; top:12px; width:26px; height:26px; border-radius:50%; background:#2a3157; text-align:center; line-height:26px; font-size:14px; }
+.steps li:nth-child(1){animation-delay:0s} .steps li:nth-child(2){animation-delay:2.1s} .steps li:nth-child(3){animation-delay:4.2s} .steps li:nth-child(4){animation-delay:6.6s} .steps li:nth-child(5){animation-delay:12.3s}
+@keyframes hl { 0%,13%{opacity:1;background:#6d8dff22} 14%,100%{opacity:.55;background:none} }
+.steps strong { display:block; }
+.steps span { color:var(--muted); font-size:15px; }
+code { background:#232944; padding:1px 6px; border-radius:6px; font-size:14px; }
+.copy { margin-top:6px; padding:4px 12px; border:1px solid var(--line); border-radius:999px; background:none; color:var(--text); font:inherit; font-size:14px; cursor:pointer; }
+
+.use { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:28px; margin-top:12px; }
+.use h3 { margin:0 0 4px; font-size:18px; }
+.use p { margin:0; color:var(--muted); }
+.note { margin-top:56px; padding:18px 20px; border-left:3px solid var(--violet); background:var(--panel); border-radius:0 12px 12px 0; color:var(--muted); max-width:70ch; }
+@media (prefers-reduced-motion: reduce) { .win *, .steps li { animation:none !important; } .card, .btns, .pin { opacity:1; } .cursor { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask your screen anything.</h1>
+  <p class="lede">A small Chrome panel that reads the page you are looking at, finds the question and shows Gemini's answer with the reasoning.</p>
+  <a class="cta" href="gemini-screen-answer.zip" download>Download the extension</a>
+  <span class="small">Desktop Chrome 130 or newer</span>
+
+  <h2>Install it in five steps</h2>
+  <p class="sub">It isn't on the Chrome Web Store, so you load it yourself. It takes about a minute on a desktop computer.</p>
+  <div class="tutorial">
+    <div class="stage">
+      <div class="win" role="img" aria-label="Animated demo: turn on Developer mode, click Load unpacked, choose the folder, then pin the extension.">
+        <div class="urlbar"><span>chrome://extensions</span></div>
+        <div class="pin">G</div>
+        <div class="head"><b>Extensions</b><div class="dev">Developer mode <div class="tog"></div></div></div>
+        <div class="btns"><span class="load">Load unpacked</span><span>Pack extension</span><span>Update</span></div>
+        <div class="dialog">Choose a folder<i>gemini-screen-answer</i></div>
+        <div class="card"><b>Gemini Screen Answer</b> <em>2.0.0</em><br><small style="color:#9aa3c7">Captures the visible tab, finds a question and shows the answer.</small></div>
+        <div class="cursor"></div>
+      </div>
+    </div>
+    <ol class="steps">
+      <li><strong>Download and unzip</strong><span>Right-click the zip and choose Extract All. Keep the folder somewhere permanent, because Chrome reads it from there.</span></li>
+      <li><strong>Open the extensions page</strong><span>Paste <code>chrome://extensions</code> into the address bar. Websites can't open it for you.</span><br><button class="copy" id="copy">Copy address</button></li>
+      <li><strong>Turn on Developer mode</strong><span>The switch is in the top-right corner.</span></li>
+      <li><strong>Click Load unpacked</strong><span>Choose the unzipped <code>gemini-screen-answer</code> folder.</span></li>
+      <li><strong>Pin it</strong><span>Click the puzzle icon in Chrome's toolbar, then the pin next to Gemini Screen Answer.</span></li>
+    </ol>
+  </div>
+
+  <h2>Using it</h2>
+  <div class="use">
+    <div><h3>Show or hide the panel</h3><p>Click the toolbar icon. The panel floats on every tab; drag its title bar to move it and its corner to resize it.</p></div>
+    <div><h3>Scan once</h3><p>Click Scan. Add a note first if you want to steer the answer, for example "explain simply".</p></div>
+    <div><h3>Scan automatically</h3><p>Switch Auto on and it re-checks the visible tab every few seconds, skipping screens that haven't changed.</p></div>
+  </div>
+
+  <p class="note">Each scan sends a screenshot of the visible tab through this site's server to Google's Gemini API. Don't scan tabs with private information, and turn Auto off when you are done.</p>
+</main>
+<script>
+document.getElementById("copy").addEventListener("click", async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText("chrome://extensions"); b.textContent = "Copied"; }
+  catch { b.textContent = "Select the address and press Ctrl+C"; }
+  setTimeout(() => (b.textContent = "Copy address"), 2000);
+});
+</script>
+</body>
+</html>
